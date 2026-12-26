@@ -14,55 +14,38 @@
 //
 // CP3 ใส่ <AddForm /> เหนือบรรทัดสรุป แล้วเขียน mutation ใน AddForm.tsx และ EquipmentRow.tsx
 
-import { useEffect, useState } from "react";
-import { getItems } from "./api";
-import { EquipmentList } from "./components/EquipmentList";
-import type { Equipment } from "./types";
+import { useQuery } from '@tanstack/react-query';
+import { getItems } from './api';
+import { EquipmentList } from './components/EquipmentList';
+import AddForm from './components/AddForm';
+import { listAvailable } from './domain/borrowRules';
 
 export default function App() {
-  const [items, setItems] = useState<Equipment[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data: items = [], isLoading, error } = useQuery({
+    queryKey: ['items'],
+    queryFn: getItems,
+  });
 
-  useEffect(() => {
-    let active = true;
+  if (isLoading) {
+    return <p>กำลังโหลด...</p>;
+  }
 
-    async function load() {
-      try {
-        setLoading(true);
-        setError(null);
-        const data = await getItems();
-        if (active) setItems(data);
-      } catch (err) {
-        if (active) {
-          setError(err instanceof Error ? err.message : "เกิดข้อผิดพลาด");
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-
-    load();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const availableCount = items.filter((item) => !item.borrowedBy).length;
+  if (error) {
+    return (
+      <p role="alert">
+        {error instanceof Error ? error.message : 'เกิดข้อผิดพลาด'}
+      </p>
+    );
+  }
 
   return (
     <main>
       <h1>ระบบยืม-คืนอุปกรณ์</h1>
-      {loading && <p>กำลังโหลด...</p>}
-      {error && <p role="alert">{error}</p>}
-      {!loading && !error && (
-        <>
-          <p>
-            มีอุปกรณ์ {items.length} รายการ · ว่าง {availableCount}
-          </p>
-          <EquipmentList items={items} />
-        </>
-      )}
+      <AddForm />
+      <p>
+        มีอุปกรณ์ {items.length} รายการ · ว่าง {listAvailable(items).length}
+      </p>
+      <EquipmentList items={items} />
     </main>
   );
 }

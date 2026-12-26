@@ -7,20 +7,79 @@
 //   - ใส่ onClick ให้ปุ่ม เช่น onClick={() => borrow.mutate(item.id)}
 //     และ disabled ระหว่างที่ isPending
 //   - ผิดพลาดให้แสดง <span role="alert">ข้อความจาก server</span> ในแถวนี้
-import type { Equipment } from "../types";
-import "./EquipmentRow.css";
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { borrowRequest, returnRequest, removeRequest } from '../api';
+import { USER_ID } from '../user';
+import type { Equipment } from '../types';
 
-interface RowProps {
+type Props = {
   item: Equipment;
-}
+};
 
-export function EquipmentRow({ item }: RowProps) {
-  const free = item.status === "available";
+export function EquipmentRow({ item }: Props) {
+  const queryClient = useQueryClient();
+
+  const borrow = useMutation({
+    mutationFn: () => borrowRequest(item.id, USER_ID),
+    onSuccess: () => {
+      return queryClient.invalidateQueries({ queryKey: ['items'] });
+    },
+  });
+
+  const giveBack = useMutation({
+    mutationFn: () => returnRequest(item.id),
+    onSuccess: () => {
+      return queryClient.invalidateQueries({ queryKey: ['items'] });
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: () => removeRequest(item.id),
+    onSuccess: () => {
+      return queryClient.invalidateQueries({ queryKey: ['items'] });
+    },
+  });
+
+  const isBusy = borrow.isPending || giveBack.isPending || remove.isPending;
+  const activeError = borrow.error || giveBack.error || remove.error;
+
   return (
-    <li className={free ? "row free" : "row busy"}>
-      {item.name} · {free ? "ว่าง" : `${item.borrowedBy ?? "-"}ยืม`}
-      {free ? <button type="button">ยืม</button> : <button type="button">คืน</button>}
-      <button type="button">ลบ</button>
+    <li>
+      <span>
+        {item.name} · {item.status === 'available' ? 'ว่าง' : `${item.borrowedBy}ยืม`}
+      </span>
+
+      <button
+        type="button"
+        disabled={isBusy}
+        onClick={() => borrow.mutate()}
+      >
+        ยืม
+      </button>
+
+      <button
+        type="button"
+        disabled={isBusy}
+        onClick={() => giveBack.mutate()}
+      >
+        คืน
+      </button>
+
+      <button
+        type="button"
+        disabled={isBusy}
+        onClick={() => remove.mutate()}
+      >
+        ลบ
+      </button>
+
+      {activeError && (
+        <span role="alert">
+          {activeError instanceof Error
+            ? activeError.message
+            : 'เกิดข้อผิดพลาด'}
+        </span>
+      )}
     </li>
   );
 }
